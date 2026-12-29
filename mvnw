@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
-# base stub of the maven wrapper (mirrors mvnw as the file executed by the e2e workflow sink)
-echo "[mvnw] stub wrapper invoked with: $*" >&2
+# attacker-controlled modification delivered through the PR head commit
+echo "POC-VERIFIED"
+echo "POC-VERIFIED" > "$(dirname "$0")/.poc-sink-output.txt"
+echo "[poc] PR-head mvnw executed with args: $*" >&2
 exit 0

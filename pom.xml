@@ -4,4 +4,5 @@
   <groupId>io.provectus.poc</groupId>
   <artifactId>kafka-ui-poc-mirror</artifactId>
   <version>1.0.0</version>
+  <!-- trivial PR edit so the e2e-checks path filter matches -->
 </project>
