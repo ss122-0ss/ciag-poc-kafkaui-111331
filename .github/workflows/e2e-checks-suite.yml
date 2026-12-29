@@ -1,0 +1,44 @@
+# Mirror copy of provectus/kafka-ui .github/workflows/e2e-checks.yaml
+# Keeps the real trigger (pull_request_target), permissions, the checkout of
+# github.event.pull_request.head.sha and the verbatim upstream sink step
+# "Run test suite" (lines 51-54). AWS/docker/allure steps removed because
+# they need upstream secrets and are unrelated to the sink.
+name: "E2E: PR healthcheck - test suite"
+on:
+  pull_request_target:
+    types: [ "opened", "edited", "reopened", "synchronize" ]
+    paths:
+      - "kafka-ui-api/**"
+      - "kafka-ui-contract/**"
+      - "kafka-ui-react-app/**"
+      - "kafka-ui-e2e-checks/**"
+      - "pom.xml"
+permissions:
+  statuses: write
+jobs:
+  build-and-test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v3
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+      - name: Run test suite
+        run: |
+          ./mvnw -B -ntp versions:set -DnewVersion=${{ github.event.pull_request.head.sha }}
+          ./mvnw -B -V -ntp -Dsurefire.suiteXmlFiles='src/test/resources/smoke.xml' -f 'kafka-ui-e2e-checks' test -Pprod
+      - name: record runtime context of the sink
+        if: always()
+        env:
+          PR_CTX_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          echo "event_name=${{ github.event_name }}"
+          echo "checkout_ref=${{ github.event.pull_request.head.sha }}"
+          echo "token_present=$([ -n "$PR_CTX_TOKEN" ] && echo yes || echo no)"
+      - name: independent verification of sink side effect
+        if: always()
+        run: |
+          if [ -f .poc-sink-output.txt ]; then
+            cat .poc-sink-output.txt
+          else
+            echo "sink-did-not-execute"
+          fi
