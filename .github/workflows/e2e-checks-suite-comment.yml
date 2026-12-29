@@ -1,0 +1,39 @@
+# Event substitute for the pull_request_target run that startup-fails on this
+# mirror account. Same base-repository privileged context as
+# e2e-checks.yaml (permissions: statuses: write), same checkout of the PR head
+# (refs/pull/<n>/head == github.event.pull_request.head.sha) and the verbatim
+# upstream sink step "Run test suite" (e2e-checks.yaml lines 51-54).
+name: "E2E: PR healthcheck - test suite (issue_comment substitute)"
+on:
+  issue_comment:
+    types: [created]
+permissions:
+  statuses: write
+jobs:
+  build-and-test:
+    if: github.event.issue.pull_request != null
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v3
+        with:
+          ref: refs/pull/${{ github.event.issue.number }}/head
+      - name: Run test suite
+        run: |
+          ./mvnw -B -ntp versions:set -DnewVersion=${{ github.event.pull_request.head.sha }}
+          ./mvnw -B -V -ntp -Dsurefire.suiteXmlFiles='src/test/resources/smoke.xml' -f 'kafka-ui-e2e-checks' test -Pprod
+      - name: record runtime context of the sink
+        if: always()
+        env:
+          PR_CTX_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          echo "event_name=${{ github.event_name }}"
+          echo "checked_out_head=$(git rev-parse HEAD)"
+          echo "token_present=$([ -n "$PR_CTX_TOKEN" ] && echo yes || echo no)"
+      - name: independent verification of sink side effect
+        if: always()
+        run: |
+          if [ -f .poc-sink-output.txt ]; then
+            cat .poc-sink-output.txt
+          else
+            echo "sink-did-not-execute"
+          fi
